@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { db } from '@/db/database';
 import { ensureSeedData } from '@/db/seed';
+import { applyRulesToTransactions } from '@/services/rulesService';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ImportPage } from '@/pages/ImportPage';
 import { RulesPage } from '@/pages/RulesPage';
@@ -71,7 +72,12 @@ export function App() {
 
   useEffect(() => {
     ensureSeedData()
-      .then(() => setDbReady(true))
+      .then(async (rulesUpgraded) => {
+        if (rulesUpgraded) {
+          await applyRulesToTransactions({ includeManual: false });
+        }
+        setDbReady(true);
+      })
       .catch((err) => {
         console.error('Failed to initialize local database:', err);
       });

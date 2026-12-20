@@ -4,7 +4,7 @@ import {
   type ParsedTransactionDraft,
   type ParseResult,
 } from '@/parsers';
-import { matchRule } from '@/rules/matcher';
+import { classifyTransaction } from '@/rules/matcher';
 import type { BankId, ImportBatch, Transaction } from '@/types';
 
 /**
@@ -103,24 +103,11 @@ export async function prepareImportPreview(
 
   const rows: PreviewTransactionRow[] = hashedDrafts.map(({ draft, hash }) => {
     const isDuplicate = existingHashes.has(hash);
-    const matched = matchRule(draft, rules);
-
-    let resolvedType = draft.type;
-    let categoryId: string | undefined;
-    let ruleId: string | undefined;
-
-    if (matched) {
-      categoryId = matched.categoryId;
-      ruleId = matched.id;
-      if (matched.setTransactionType) {
-        resolvedType = matched.setTransactionType;
-      }
-    } else if (draft.type === 'transfer') {
-      // Parser already recognized own-account transfer (e.g. matching accountHolder)
-      categoryId = 'transfers';
-    }
-
-    const needsReview = !categoryId;
+    const classified = classifyTransaction(draft, rules);
+    const resolvedType = classified.type;
+    const categoryId = classified.categoryId;
+    const ruleId = classified.ruleId;
+    const needsReview = classified.needsReview;
 
     if (isDuplicate) {
       duplicateRows++;

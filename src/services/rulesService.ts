@@ -1,5 +1,5 @@
 import { db } from '@/db/database';
-import { matchRule } from '@/rules/matcher';
+import { classifyTransaction } from '@/rules/matcher';
 import type { CategorizationRule, Transaction } from '@/types';
 
 export interface ReapplyOptions {
@@ -23,24 +23,23 @@ export async function applyRulesToTransactions(
     if (tx.isManualCategory && !options.includeManual) continue;
     if (options.onlyUncategorized && tx.categoryId) continue;
 
-    const matched = matchRule(tx, rules);
-    if (matched) {
-      const nextType = matched.setTransactionType ?? tx.type;
+    const classified = classifyTransaction(tx, rules);
+    if (classified.categoryId) {
       const changed =
-        tx.categoryId !== matched.categoryId ||
-        tx.ruleId !== matched.id ||
-        tx.type !== nextType ||
-        tx.needsReview !== false ||
+        tx.categoryId !== classified.categoryId ||
+        tx.ruleId !== classified.ruleId ||
+        tx.type !== classified.type ||
+        tx.needsReview !== classified.needsReview ||
         tx.isManualCategory !== false;
 
       if (changed) {
         toUpdate.push({
           ...tx,
-          categoryId: matched.categoryId,
-          ruleId: matched.id,
-          type: nextType,
+          categoryId: classified.categoryId,
+          ruleId: classified.ruleId,
+          type: classified.type,
           isManualCategory: false,
-          needsReview: false,
+          needsReview: classified.needsReview,
         });
       }
     }

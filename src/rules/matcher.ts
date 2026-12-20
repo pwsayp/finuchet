@@ -1,9 +1,16 @@
-import type { CategorizationRule, Transaction } from '@/types';
+import type {
+  CategorizationRule,
+  Transaction,
+  TransactionType,
+} from '@/types';
+import { BANK_CATEGORY_HINTS, MCC_CATEGORY_MAP } from './dictionaries';
 
-type MatchableTransaction = Pick<
+export type MatchableTransaction = Pick<
   Transaction,
   'bankId' | 'type' | 'description' | 'merchant' | 'bankCategory' | 'mcc'
->;
+> & {
+  rawDirection?: Transaction['rawDirection'];
+};
 
 function getTargetValues(
   tx: MatchableTransaction,
@@ -62,6 +69,11 @@ export function matchRule(
     if (rule.bankId && rule.bankId !== tx.bankId) continue;
     if (rule.transactionType && rule.transactionType !== tx.type) continue;
 
+    // Direction safety: don't let an explicit expense rule turn an inflow into an expense
+    // or an explicit income rule turn an outflow into an income.
+    if (tx.rawDirection === 'in' && rule.setTransactionType === 'expense') continue;
+    if (tx.rawDirection === 'out' && rule.setTransactionType === 'income') continue;
+
     const values = getTargetValues(tx, rule.field);
     if (values.some((v) => matchesPattern(v, rule.pattern, rule.matchType))) {
       return rule;
@@ -69,4 +81,92 @@ export function matchRule(
   }
 
   return null;
+}
+
+export interface ClassificationOutcome {
+  categoryId?: string;
+  ruleId?: string;
+  type: TransactionType;
+  needsReview: boolean;
+}
+
+const INCOME_CATEGORIES = new Set(['salary', 'cashback', 'refund']);
+
+/**
+ * Classifies a transaction using:
+ * 1. Explicit categorization rules (in priority order)
+ * 2. Parser-identified own-account transfer
+ * 3. MCC dictionary fallback (for expenses)
+ * 4. Bank-reported category hints fallback (e.g. Sber КАТЕГОРИЯ)
+ */
+export function classifyTransaction(
+  tx: MatchableTransaction,
+  rules: CategorizationRule[]
+): ClassificationOutcome {
+  // 1. Explicit rules
+  const matched = matchRule(tx, rules);
+  if (matched) {
+    const resolvedType = matched.setTransactionType ?? tx.type;
+    return {
+      categoryId: matched.categoryId,
+      ruleId: matched.id,
+      type: resolvedType,
+      needsReview: false,
+    };
+  }
+
+  // 2. Own transfer already detected by parser
+  if (tx.type === 'transfer') {
+    return {
+      categoryId: 'transfers',
+      type: 'transfer',
+      needsReview: false,
+    };
+  }
+
+  // 3. MCC dictionary fallback (for expenses)
+  const cleanMcc = tx.mcc?.replace(/\D/g, '').trim();
+  if (cleanMcc && tx.type === 'expense' && MCC_CATEGORY_MAP[cleanMcc]) {
+    return {
+      categoryId: MCC_CATEGORY_MAP[cleanMcc],
+      type: 'expense',
+      needsReview: false,
+    };
+  }
+
+  // 4. Bank category hints (e.g. Sber "Супермаркеты", "Такси", "Аптеки")
+  if (tx.bankCategory) {
+    const lowerBankCat = tx.bankCategory.toLowerCase();
+    for (const hint of BANK_CATEGORY_HINTS) {
+      if (!hint.keywords.some((kw) => lowerBankCat.includes(kw))) continue;
+
+      if (hint.setTransactionType === 'transfer') {
+        return {
+          categoryId: hint.categoryId,
+          type: 'transfer',
+          needsReview: false,
+        };
+      }
+      if (tx.type === 'income' && INCOME_CATEGORIES.has(hint.categoryId)) {
+        return {
+          categoryId: hint.categoryId,
+          type: 'income',
+          needsReview: false,
+        };
+      }
+      if (tx.type === 'expense' && !INCOME_CATEGORIES.has(hint.categoryId)) {
+        return {
+          categoryId: hint.categoryId,
+          type: 'expense',
+          needsReview: false,
+        };
+      }
+    }
+  }
+
+  return {
+    categoryId: undefined,
+    type: tx.type,
+    needsReview: true,
+  };
 }

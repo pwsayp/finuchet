@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CategorizationRule } from '@/types';
-import { matchRule } from './matcher';
+import { classifyTransaction, matchRule } from './matcher';
 
 const baseRule: CategorizationRule = {
   id: 'rule-1',
@@ -11,6 +11,31 @@ const baseRule: CategorizationRule = {
   field: 'any',
   matchType: 'contains',
   pattern: 'пятерочка',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+const taxiRule: CategorizationRule = {
+  id: 'sys-taxi',
+  name: 'Такси',
+  categoryId: 'taxi',
+  priority: 28,
+  enabled: true,
+  field: 'any',
+  matchType: 'regex',
+  pattern:
+    'яндекс такси|yandex.*taxi|yandex\\.?go|яндекс\\s*go|uber|убер|ситимобил|citymobil|maxim|такси максим|indrive|drivee|вез[её]т|такси|\\b4121\\b',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+const transportRule: CategorizationRule = {
+  id: 'sys-transport',
+  name: 'Транспорт',
+  categoryId: 'transport',
+  priority: 32,
+  enabled: true,
+  field: 'any',
+  matchType: 'regex',
+  pattern: 'metro tpp|avtobusnyj|whoosh|urent|delimobil',
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -72,24 +97,67 @@ describe('matchRule', () => {
     expect(matched).toBeNull();
   });
 
-  it('supports regex matching safely', () => {
-    const regexRule: CategorizationRule = {
-      ...baseRule,
-      id: 'r-regex',
-      categoryId: 'transport',
-      matchType: 'regex',
-      pattern: 'yandex\\s*(go|taxi)',
-    };
+  it('matches Yandex Taxi, YandexGo, and Uber into dedicated taxi category while keeping metro/scooters in transport', () => {
+    const rules = [transportRule, taxiRule];
 
-    const matched = matchRule(
-      {
-        bankId: 'yandex',
-        type: 'expense',
-        description: 'YANDEX GO MOSCOW',
-      },
-      [regexRule]
-    );
+    expect(
+      classifyTransaction(
+        {
+          bankId: 'yandex',
+          type: 'expense',
+          description: 'Оплата товаров и услуг YANDEX*4121*TAXI',
+          mcc: '4121',
+        },
+        rules
+      )
+    ).toMatchObject({ categoryId: 'taxi', ruleId: 'sys-taxi', needsReview: false });
 
-    expect(matched?.id).toBe('r-regex');
+    expect(
+      classifyTransaction(
+        {
+          bankId: 'tbank',
+          type: 'expense',
+          description: 'Оплата в YandexGo Moskva RUS',
+        },
+        rules
+      )
+    ).toMatchObject({ categoryId: 'taxi', ruleId: 'sys-taxi', needsReview: false });
+
+    expect(
+      classifyTransaction(
+        {
+          bankId: 'tbank',
+          type: 'expense',
+          description: 'Оплата в METRO TPP SANKT-PETERBU RUS',
+        },
+        rules
+      )
+    ).toMatchObject({ categoryId: 'transport', ruleId: 'sys-transport', needsReview: false });
+  });
+
+  it('falls back to MCC dictionary and bankCategory hints when no rule matches', () => {
+    expect(
+      classifyTransaction(
+        {
+          bankId: 'yandex',
+          type: 'expense',
+          description: 'Оплата Unknown Taxi Service',
+          mcc: '4121',
+        },
+        []
+      )
+    ).toMatchObject({ categoryId: 'taxi', needsReview: false });
+
+    expect(
+      classifyTransaction(
+        {
+          bankId: 'sber',
+          type: 'expense',
+          description: 'Неизвестный магазин',
+          bankCategory: 'Супермаркеты',
+        },
+        []
+      )
+    ).toMatchObject({ categoryId: 'groceries', needsReview: false });
   });
 });
