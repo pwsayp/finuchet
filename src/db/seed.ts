@@ -11,6 +11,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'subscriptions', name: 'Подписки и сервисы', type: 'expense', color: '#06b6d4', isSystem: true },
   { id: 'shopping', name: 'Покупки и маркетплейсы', type: 'expense', color: '#ec4899', isSystem: true },
   { id: 'entertainment', name: 'Развлечения', type: 'expense', color: '#eab308', isSystem: true },
+  { id: 'hobbies', name: 'Хобби и увлечения', type: 'expense', color: '#a855f7', isSystem: true },
   { id: 'health', name: 'Здоровье', type: 'expense', color: '#ef4444', isSystem: true },
   { id: 'taxes_credit', name: 'Налоги и кредиты', type: 'expense', color: '#f43f5e', isSystem: true },
   { id: 'investments', name: 'Инвестиции', type: 'any', color: '#f59e0b', isSystem: true },
@@ -177,8 +178,8 @@ export const DEFAULT_RULES: CategorizationRule[] = [
 ];
 
 export async function ensureSeedData(): Promise<void> {
-  const existingCatCount = await db.categories.count();
-  if (existingCatCount === 0) {
+  const existingCategories = await db.categories.toArray();
+  if (existingCategories.length === 0) {
     await db.transaction('rw', db.categories, db.rules, async () => {
       await db.categories.bulkPut(DEFAULT_CATEGORIES);
       const existingRuleCount = await db.rules.count();
@@ -186,5 +187,15 @@ export async function ensureSeedData(): Promise<void> {
         await db.rules.bulkPut(DEFAULT_RULES);
       }
     });
+    return;
+  }
+
+  // Ensure any newly added built-in system categories appear for existing users too
+  const existingIds = new Set(existingCategories.map((c) => c.id));
+  const missingSystemCategories = DEFAULT_CATEGORIES.filter(
+    (c) => c.isSystem && !existingIds.has(c.id)
+  );
+  if (missingSystemCategories.length > 0) {
+    await db.categories.bulkPut(missingSystemCategories);
   }
 }
