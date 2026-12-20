@@ -2,14 +2,12 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertCircle,
-  Scissors,
   Search,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { db } from '@/db/database';
 import { RuleModal, type RuleFormSeed } from '@/components/RuleModal';
-import { SplitModal } from '@/components/SplitModal';
 import { createRuleAndApply } from '@/services/rulesService';
 import {
   BANKS,
@@ -50,7 +48,6 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
   );
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [ruleModalSeed, setRuleModalSeed] = useState<RuleFormSeed | null>(null);
-  const [splitTarget, setSplitTarget] = useState<Transaction | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const transactions = useLiveQuery(
@@ -146,13 +143,6 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
       enabled: true,
     });
   };
-
-  const splitTargetGroup = useMemo(() => {
-    if (!splitTarget?.splitGroupId || !transactions) return [];
-    return transactions.filter(
-      (t) => t.splitGroupId === splitTarget.splitGroupId
-    );
-  }, [splitTarget, transactions]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -343,14 +333,6 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
                         {tx.description}
                       </div>
                       <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] text-slate-400">
-                        {tx.splitGroupId && (
-                          <span className="rounded bg-violet-500/15 border border-violet-500/30 px-1.5 py-0.5 text-violet-300">
-                            Часть
-                            {tx.originalAmount
-                              ? ` из ${formatMoney(tx.originalAmount, tx.currency)}`
-                              : ''}
-                          </span>
-                        )}
                         {tx.note && (
                           <span className="rounded bg-slate-800/90 px-1.5 py-0.5 text-slate-200">
                             {tx.note}
@@ -429,23 +411,6 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setSplitTarget(tx)}
-                          title={
-                            tx.splitGroupId
-                              ? 'Редактировать или объединить части'
-                              : 'Разделить операцию на части'
-                          }
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs cursor-pointer ${
-                            tx.splitGroupId
-                              ? 'border-violet-500/40 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25'
-                              : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-violet-500/40 hover:text-violet-200'
-                          }`}
-                        >
-                          <Scissors className="h-3.5 w-3.5" />
-                          {tx.splitGroupId ? 'Части' : 'Разделить'}
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => openRuleFromTx(tx)}
                           title="Создать правило из этой операции"
                           className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
@@ -490,16 +455,6 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
           existingTransactions={transactions ?? []}
           onClose={() => setRuleModalSeed(null)}
           onSave={handleSaveRule}
-        />
-      )}
-
-      {splitTarget && categories && (
-        <SplitModal
-          transaction={splitTarget}
-          existingGroup={splitTargetGroup}
-          categories={categories}
-          onClose={() => setSplitTarget(null)}
-          onChanged={showToast}
         />
       )}
     </div>

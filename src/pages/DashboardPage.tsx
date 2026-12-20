@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertCircle,
   ArrowDownRight,
-  ArrowLeftRight,
   ArrowUpRight,
   FileUp,
   Wallet,
@@ -56,22 +55,18 @@ export function DashboardPage({
   const summary = useMemo(() => {
     let income = 0;
     let expense = 0;
-    let transfersOut = 0;
     let needsReview = 0;
 
     for (const tx of filtered) {
       if (tx.needsReview) needsReview++;
       if (tx.type === 'income') income += tx.amount;
       else if (tx.type === 'expense') expense += tx.amount;
-      else if (tx.type === 'transfer' && tx.rawDirection === 'out')
-        transfersOut += tx.amount;
     }
 
     return {
       income,
       expense,
       net: income - expense,
-      transfersOut,
       needsReview,
     };
   }, [filtered]);
@@ -124,19 +119,22 @@ export function DashboardPage({
   const bankBreakdown = useMemo(() => {
     const res: Record<
       BankId,
-      { income: number; expense: number; transfers: number; count: number }
+      { income: number; expense: number; count: number }
     > = {
-      sber: { income: 0, expense: 0, transfers: 0, count: 0 },
-      tbank: { income: 0, expense: 0, transfers: 0, count: 0 },
-      yandex: { income: 0, expense: 0, transfers: 0, count: 0 },
+      sber: { income: 0, expense: 0, count: 0 },
+      tbank: { income: 0, expense: 0, count: 0 },
+      yandex: { income: 0, expense: 0, count: 0 },
     };
 
     for (const tx of filtered) {
       const b = res[tx.bankId];
-      b.count++;
-      if (tx.type === 'income') b.income += tx.amount;
-      else if (tx.type === 'expense') b.expense += tx.amount;
-      else b.transfers += tx.amount;
+      if (tx.type === 'income') {
+        b.income += tx.amount;
+        b.count++;
+      } else if (tx.type === 'expense') {
+        b.expense += tx.amount;
+        b.count++;
+      }
     }
 
     return res;
@@ -233,7 +231,7 @@ export function DashboardPage({
       )}
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard
           label="Доходы"
           value={formatMoney(summary.income)}
@@ -251,13 +249,6 @@ export function DashboardPage({
           value={`${summary.net >= 0 ? '+' : ''}${formatMoney(summary.net)}`}
           icon={<Wallet className="h-4 w-4 text-sky-400" />}
           accent={summary.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}
-        />
-        <KpiCard
-          label="Переводы (исх.)"
-          value={formatMoney(summary.transfersOut)}
-          icon={<ArrowLeftRight className="h-4 w-4 text-slate-400" />}
-          accent="text-slate-300"
-          sub="Не включены в расходы"
         />
       </div>
 
@@ -435,12 +426,6 @@ export function DashboardPage({
                     <span className="text-slate-400">Расходы</span>
                     <span className="text-rose-300 tabular-nums">
                       {formatMoney(data.expense)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Переводы</span>
-                    <span className="text-slate-300 tabular-nums">
-                      {formatMoney(data.transfers)}
                     </span>
                   </div>
                 </div>
