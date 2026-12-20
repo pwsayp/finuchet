@@ -22,6 +22,14 @@ export class FinUchetDB extends Dexie {
       rules: 'id, categoryId, priority, enabled, bankId',
       importBatches: 'id, bankId, importedAt',
     });
+
+    this.version(2).stores({
+      transactions:
+        'id, &hash, bankId, date, type, categoryId, needsReview, importBatchId, splitGroupId',
+      categories: 'id, name, type',
+      rules: 'id, categoryId, priority, enabled, bankId',
+      importBatches: 'id, bankId, importedAt',
+    });
   }
 }
 

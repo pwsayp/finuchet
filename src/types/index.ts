@@ -100,6 +100,10 @@ export interface Transaction {
   needsReview: boolean;
   importBatchId: string;
   note?: string;
+  /** Shared ID linking parts of a split transaction (equals the original tx id) */
+  splitGroupId?: string;
+  /** Original full transaction amount before splitting */
+  originalAmount?: number;
 }
 
 export interface ImportBatch {
