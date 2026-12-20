@@ -90,7 +90,7 @@ export interface ClassificationOutcome {
   needsReview: boolean;
 }
 
-const INCOME_CATEGORIES = new Set(['salary', 'cashback', 'refund']);
+const INCOME_CATEGORIES = new Set(['salary', 'cashback', 'refund', 'transfers_in']);
 
 /**
  * Classifies a transaction using:

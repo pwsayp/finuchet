@@ -32,6 +32,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'salary', name: 'Зарплата и доход', type: 'income', color: '#22c55e', isSystem: true },
   { id: 'cashback', name: 'Кэшбэк и проценты', type: 'income', color: '#34d399', isSystem: true },
   { id: 'refund', name: 'Возвраты', type: 'income', color: '#38bdf8', isSystem: true },
+  { id: 'transfers_in', name: 'Переводы мне', type: 'income', color: '#2dd4bf', isSystem: true },
 
   // Инвестиции, переводы и прочее
   { id: 'investments', name: 'Инвестиции', type: 'any', color: '#fbbf24', isSystem: true },
