@@ -101,13 +101,11 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
   const totals = useMemo(() => {
     let income = 0;
     let expense = 0;
-    let transfer = 0;
     for (const tx of filtered) {
       if (tx.type === 'income') income += tx.amount;
       else if (tx.type === 'expense') expense += tx.amount;
-      else transfer += tx.amount;
     }
-    return { income, expense, transfer };
+    return { income, expense };
   }, [filtered]);
 
   const handleCategoryChange = async (tx: Transaction, nextCategoryId: string) => {
@@ -275,12 +273,6 @@ export function TransactionsPage({ initialFilter }: TransactionsPageProps) {
           Доходы:{' '}
           <strong className="text-emerald-400">
             {formatMoney(totals.income)}
-          </strong>
-        </span>
-        <span className="text-slate-400">
-          Переводы:{' '}
-          <strong className="text-slate-300">
-            {formatMoney(totals.transfer)}
           </strong>
         </span>
       </div>
