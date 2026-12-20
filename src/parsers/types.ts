@@ -1,26 +1,41 @@
 import type { BankId, TransactionType } from '@/types';
+import type { PdfPageData } from './pdfExtractor';
 
 export interface ParsedTransactionDraft {
   bankId: BankId;
   date: string;
   amount: number;
+  rawDirection: 'in' | 'out';
   currency: string;
   type: TransactionType;
   description: string;
   merchant?: string;
   bankCategory?: string;
   mcc?: string;
-  raw?: Record<string, unknown>;
+  cardLast4?: string;
+  authCode?: string;
+}
+
+export interface StatementSummary {
+  periodStart?: string;
+  periodEnd?: string;
+  accountHolder?: string;
+  accountNumber?: string;
+  expectedIncome?: number;
+  expectedExpense?: number;
+  parsedIncome: number;
+  parsedExpense: number;
 }
 
 export interface ParseResult {
   bankId: BankId;
   transactions: ParsedTransactionDraft[];
+  summary: StatementSummary;
   warnings: string[];
 }
 
-export interface BankStatementParser {
+export interface BankPdfParser {
   readonly bankId: BankId;
-  canParse(file: File): boolean;
-  parse(file: File): Promise<ParseResult>;
+  detect(pages: PdfPageData[]): boolean;
+  parsePages(pages: PdfPageData[]): ParseResult;
 }

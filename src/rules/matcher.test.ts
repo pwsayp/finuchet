@@ -58,7 +58,7 @@ describe('matchRule', () => {
 
   it('ignores disabled rules and bank mismatches', () => {
     const disabled: CategorizationRule = { ...baseRule, id: 'r-off', enabled: false };
-    const wrongBank: CategorizationRule = { ...baseRule, id: 'r-bank', bankId: 'tinvest' };
+    const wrongBank: CategorizationRule = { ...baseRule, id: 'r-bank', bankId: 'tbank' };
 
     const matched = matchRule(
       {
